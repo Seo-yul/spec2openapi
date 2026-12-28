@@ -44,7 +44,8 @@ def convert_wsdl(
     resolve within it, with `entry` naming the document to convert).
 
     Set forbid_external=True when the WSDL comes from an untrusted source
-    (refuses to fetch remote wsdl:/xsd: imports).
+    (refuses remote wsdl:/xsd: imports and local ones outside the
+    document's directory or bundle).
     """
     if source is not None and not isinstance(source, (str, os.PathLike)):
         raise ConversionError(
