@@ -23,7 +23,7 @@ Optional MCP runtime (pip install 'spec2openapi[mcp]'): from_openapi_spec,
 from_wsdl, BridgeOptions, SoapBridgeTransport.
 """
 
-__version__ = "0.8.0"
+__version__ = "0.8.1"
 
 from typing import TYPE_CHECKING
 

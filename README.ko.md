@@ -62,7 +62,7 @@ spec2openapi agentize service.openapi.yaml --dry-run
 spec2openapi serve orders.openapi.yaml --transport http --port 8000
 ```
 
-convert 입력: 파일 경로, http(s) URL, zip 번들(WSDL+XSD 묶음, 안전 검사 포함), `-`(stdin). convert 옵션: `--openapi-version 3.0|3.1`(기본값 `3.0`, 출력 스펙에는 `openapi: 3.0.3`으로 기록), `--service`/`--port-name`, `--prefer-soap12`, `--base-path`, `--title`, `--strict`(미지원 오퍼레이션을 건너뛰지 않고 실패 처리), `--forbid-external`(원격 wsdl:/xsd: import를 가져오지 않음. 신뢰할 수 없는 WSDL을 변환할 때 권장하며, 로컬 상대경로 import는 그대로 동작한다), `--huge-tree`(초대형 WSDL을 위해 libxml2 제한 해제).
+convert 입력: 파일 경로, http(s) URL, zip 번들(WSDL+XSD 묶음, 안전 검사 포함), `-`(stdin). convert 옵션: `--openapi-version 3.0|3.1`(기본값 `3.0`, 출력 스펙에는 `openapi: 3.0.3`으로 기록), `--service`/`--port-name`, `--prefer-soap12`, `--base-path`, `--title`, `--strict`(미지원 오퍼레이션을 건너뛰지 않고 실패 처리), `--forbid-external`(원격 wsdl:/xsd: import와 WSDL 자신의 디렉터리(또는 번들) 밖의 로컬 import를 거부한다. 신뢰할 수 없는 WSDL을 변환할 때 권장하며, 그 안의 상대경로 import는 그대로 동작한다), `--huge-tree`(초대형 WSDL을 위해 libxml2 제한 해제).
 
 모든 XML 파싱은 DTD 로딩·엔티티 해석·파서 차원의 네트워크 접근을 차단한다. 상세한 보안 노트는 [SECURITY.md](SECURITY.md) 참조.
 
@@ -98,7 +98,7 @@ result.to_dict()   # 체크별 규범 근거 인용이 담긴 JSON 직렬화 가
 # WSDL -> OpenAPI dict (zeep은 import 시점이 아니라 첫 SOAP 사용 때 로드)
 spec = spec2openapi.convert_wsdl(
     "https://legacy-host/OrderService?wsdl",
-    forbid_external=True,           # 신뢰할 수 없는 WSDL의 원격 import 차단
+    forbid_external=True,           # 원격 import와 디렉터리 밖 import 차단
 )
 
 # WSDL 입력은 유연하다: 경로/URL, zip 번들, 문서 본문 자체,
@@ -128,7 +128,7 @@ deep copy하지 않음), 입력을 계속 쓰면서 결과를 수정하려면 `c
 | 바인딩 스타일 | document/literal(wrapped), rpc/literal. rpc/encoded는 스킵 후 `x-soap.skippedOperations`에 기록 |
 | SOAP 버전 | 1.1, 1.2 (듀얼 포트 자동 중복 제거, `--prefer-soap12`) |
 | 타입 | 중첩 complexType($ref), 배열(maxOccurs→array/minItems/maxItems), attribute, nillable, anyType, 상속(complexContent extension은 평탄화), simpleContent(값+attribute), choice(멤버를 optional로 처리 + `x-soap-choice`), substitution group(head 참조를 멤버별 자기서술 branch의 `oneOf`로 전개 + `x-soap-substitution`), default 값 |
-| XSD 파셋 | enumeration, pattern, length/minLength/maxLength, min/maxInclusive, min/maxExclusive, fractionDigits(→multipleOf). xsd:import/include된 외부 스키마 포함. 결정적 `example` 값 부여(첫 enumeration 값, 날짜/시간 표기 예시 상수 — 합성 없음) |
+| XSD 파셋 | enumeration, pattern, length/minLength/maxLength, min/maxInclusive, min/maxExclusive, fractionDigits(→`x-fractionDigits`). xsd:import/include된 외부 스키마 포함. 결정적 `example` 값 부여(첫 enumeration 값, 날짜/시간 표기 예시 상수 — 합성 없음) |
 | 문서화 | wsdl:documentation(서비스/오퍼레이션), xsd:annotation/documentation(타입/엘리먼트) → description으로 이관 (LLM tool 설명 품질에 직결) |
 | WSDL 구조 | 다중 service/port, operationId 충돌 시 서비스명 접두 부여, soap:header(`x-soap.headers` + 스키마 컴포넌트), wsdl:fault(`x-soap.faults` + 스키마 컴포넌트), one-way 오퍼레이션 |
 | 미지원 | rpc/encoded, MTOM/첨부, WS-Policy/WS-Addressing (substitution group의 blocking/final 제약은 무시) |

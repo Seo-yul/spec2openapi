@@ -32,7 +32,7 @@ The fixed-runtime deployment model — build one image, swap the spec via a Kube
 ## Features
 
 - **WSDL → OpenAPI 3.0/3.1** — document/literal and rpc/literal bindings, SOAP 1.1/1.2, nested complex types, arrays, attributes, `nillable`, inheritance (flattened `complexContent` extensions), `simpleContent` (text value + attributes), `choice` (members become optional + `x-soap-choice`), substitution groups (a head reference becomes a `oneOf` of self-describing member branches + `x-soap-substitution`), default values, recursive types, multi-service/multi-port WSDLs with automatic dedup.
-- **XSD facets & docs carried into tool schemas** — enumerations, `pattern`, length and numeric bounds, `fractionDigits` (→ `multipleOf`), and `xsd:annotation` documentation are extracted (including from `xsd:import`-ed schemas), plus deterministic `example` values (the first enumeration value; canonical date/time formatting illustrations) so LLMs see well-described, well-constrained tool arguments.
+- **XSD facets & docs carried into tool schemas** — enumerations, `pattern`, length and numeric bounds, `fractionDigits` (→ `x-fractionDigits`), and `xsd:annotation` documentation are extracted (including from `xsd:import`-ed schemas), plus deterministic `example` values (the first enumeration value; canonical date/time formatting illustrations) so LLMs see well-described, well-constrained tool arguments.
 - **`x-soap` contract** — SOAPAction, SOAP version, endpoint, wrapper element QNames, `soap:header` parts and declared faults are embedded as vendor extensions; OpenAPI `xml` annotations carry everything a call layer needs to serialize JSON ↔ literal XML.
 - **Swagger 2.0 → OpenAPI 3.x upgrade** — full mechanical mapping (servers, requestBody, formData/multipart, parameter schema wrapping, `collectionFormat` → `style`/`explode`, `$ref` rewriting, security schemes, `type: file`, `x-nullable`, discriminator), hardened against real-world documents: deep local `$ref`s are hoisted to components, dangling refs and duplicate parameters are neutralized, type-mismatched defaults are coerced, and common vendor extensions (`x-example`, `x-oneOf`, `x-anyOf`) are promoted to native keywords. Every assumption made for missing information is recorded in `x-s2o.assumptions`; untranslatable constructs are preserved as `x-` extensions and listed in `x-s2o.lossy`.
 - **Real OpenAPI 3.1 output** — `--openapi-version 3.1` is a semantic conversion to JSON Schema 2020-12 style (`nullable` → `type` arrays, boolean `exclusiveMinimum`/`exclusiveMaximum` → numeric bounds), not a version-string bump.
@@ -126,7 +126,7 @@ result.to_dict()   # JSON-serializable report with per-check citations
 # WSDL -> OpenAPI dict (zeep loads on first SOAP use, not at import)
 spec = spec2openapi.convert_wsdl(
     "https://legacy-host/OrderService?wsdl",
-    forbid_external=True,           # refuse remote imports from untrusted WSDLs
+    forbid_external=True,           # refuse remote and out-of-directory imports
 )
 
 # WSDL input is flexible: a path/URL, a zip bundle, the document itself,
@@ -293,7 +293,7 @@ appears in the diff too. The output is a text spec; review it with
 ## Kubernetes: one image, many MCP servers
 
 ```bash
-docker build -t spec2openapi:0.8.0 .
+docker build -t spec2openapi:0.8.1 .
 spec2openapi convert <wsdl> -o openapi.yaml
 kubectl create configmap my-mcp-spec --from-file=openapi.yaml
 kubectl apply -f k8s/example.yaml    # Deployment mounts /config/openapi.yaml
@@ -307,7 +307,7 @@ rpc/encoded (skipped and recorded in `x-soap.skippedOperations`), MTOM/attachmen
 
 ## Security
 
-All XML parsing disables DTD loading, entity resolution, and parser-level network access. When converting WSDLs from **untrusted sources**, add `--forbid-external` (CLI) or `forbid_external=True` (API) to refuse fetching remote `wsdl:`/`xsd:` imports (SSRF mitigation; local relative imports still work). See [SECURITY.md](SECURITY.md) for the full notes and how to report vulnerabilities.
+All XML parsing disables DTD loading, entity resolution, and parser-level network access. When converting WSDLs from **untrusted sources**, add `--forbid-external` (CLI) or `forbid_external=True` (API) to refuse remote `wsdl:`/`xsd:` imports (SSRF mitigation) and local ones outside the WSDL's own directory or bundle (relative imports within it still work). See [SECURITY.md](SECURITY.md) for the full notes and how to report vulnerabilities.
 
 ## Development
 
