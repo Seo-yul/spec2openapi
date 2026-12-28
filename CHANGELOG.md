@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- `forbid_external=True` / `--forbid-external` also refuses local
+  `wsdl:import`, `xsd:import` and `xsd:include` locations outside the
+  WSDL's own directory (or bundle). It refused only http(s) imports, so an
+  untrusted WSDL could name another XSD or WSDL file on the host by
+  absolute path, `..`, `file:` URL or symlink and have its content appear
+  in the generated spec.
+
 ### Changed
+- With `forbid_external=True`, a WSDL that imports from a parent directory
+  (`../schemas/a.xsd`) now raises `ConversionError`. Pass the files as a
+  bundle (`files=` or a zip) instead, or leave the option off for a WSDL
+  you trust.
 - An XSD `fractionDigits` facet is kept as `x-fractionDigits` instead of a
   `multipleOf` of `10^-n`, which binary floating point cannot represent
   exactly — validators rejected valid values such as `0.07` (#159).
