@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-28
+
+A maintenance release on the 0.7 line with the security fix from 0.8.1.
+
+### Security
+- `forbid_external=True` / `--forbid-external` also refuses local
+  `wsdl:import`, `xsd:import` and `xsd:include` locations outside the
+  WSDL's own directory (or bundle). It refused only http(s) imports, so an
+  untrusted WSDL could name another XSD or WSDL file on the host by
+  absolute path, `..`, `file:` URL or symlink and have its content appear
+  in the generated spec.
+
+### Changed
+- With `forbid_external=True`, a WSDL that imports from a parent directory
+  (`../schemas/a.xsd`) now raises `ConversionError`. Pass the files as a
+  bundle (`files=` or a zip) instead, or leave the option off for a WSDL
+  you trust.
+
 ## [0.7.0] - 2026-09-18
 
 ### Added
@@ -563,7 +581,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI workflow token restricted to read-only; the reference Docker image
   runs as a non-root user.
 
-[Unreleased]: https://github.com/Seo-yul/spec2openapi/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Seo-yul/spec2openapi/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Seo-yul/spec2openapi/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Seo-yul/spec2openapi/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Seo-yul/spec2openapi/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Seo-yul/spec2openapi/compare/v0.4.0...v0.5.0
