@@ -126,7 +126,7 @@ result.to_dict()   # JSON-serializable report with per-check citations
 # WSDL -> OpenAPI dict (zeep loads on first SOAP use, not at import)
 spec = spec2openapi.convert_wsdl(
     "https://legacy-host/OrderService?wsdl",
-    forbid_external=True,           # refuse remote imports from untrusted WSDLs
+    forbid_external=True,           # refuse remote and out-of-directory imports
 )
 
 # WSDL input is flexible: a path/URL, a zip bundle, the document itself,
@@ -298,7 +298,7 @@ rpc/encoded (skipped and recorded in `x-soap.skippedOperations`), MTOM/attachmen
 
 ## Security
 
-All XML parsing disables DTD loading, entity resolution, and parser-level network access. When converting WSDLs from **untrusted sources**, add `--forbid-external` (CLI) or `forbid_external=True` (API) to refuse fetching remote `wsdl:`/`xsd:` imports (SSRF mitigation; local relative imports still work). See [SECURITY.md](SECURITY.md) for the full notes and how to report vulnerabilities.
+All XML parsing disables DTD loading, entity resolution, and parser-level network access. When converting WSDLs from **untrusted sources**, add `--forbid-external` (CLI) or `forbid_external=True` (API) to refuse remote `wsdl:`/`xsd:` imports (SSRF mitigation) and local ones outside the WSDL's own directory or bundle (relative imports within it still work). See [SECURITY.md](SECURITY.md) for the full notes and how to report vulnerabilities.
 
 ## Development
 

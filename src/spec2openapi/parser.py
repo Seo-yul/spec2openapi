@@ -13,9 +13,12 @@ import os
 import tempfile
 import zipfile
 from typing import Any
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 from lxml import etree
 from zeep import Client, Settings
+from zeep.transports import Transport
 from zeep.wsdl.bindings.soap import Soap12Binding, SoapBinding
 
 from .errors import ConversionError
@@ -114,14 +117,67 @@ def _safe_xml_parser(huge_tree: bool) -> etree.XMLParser:
     return _SAFE_XML
 
 
-def _load_raw(location: str, *, allow_remote: bool = True) -> bytes | None:
+def _local_path(location: str) -> str | None:
+    """The real path a location names on this host; None if it is remote."""
+    parts = urlparse(location)
+    if parts.scheme in ("http", "https"):
+        return None
+    if parts.scheme == "file":
+        location = url2pathname(parts.path)
+    return os.path.realpath(os.path.expanduser(location))
+
+
+class _ConfinedTransport(Transport):
+    """Loads the source document and local files under its directory only.
+
+    zeep's own forbid_external refuses http(s) imports but reads any local
+    path, so an untrusted WSDL could pull other schema files of the host
+    into the generated spec. Every document zeep loads comes through here."""
+
+    def __init__(self, source: str) -> None:
+        super().__init__()
+        self._source = source
+        path = _local_path(source)
+        self._root = None if path is None else os.path.dirname(path)
+
+    def load(self, url):
+        url = str(url)
+        path = _local_path(url)
+        if url == self._source:
+            if path is None:
+                return super().load(url)
+        elif path is None or not self._contains(path):
+            # the name only: neither the resolved path nor whether the
+            # file exists is for the document's author to learn
+            name = url.replace("\\", "/").rsplit("/", 1)[-1]
+            raise ConversionError(
+                f"import of '{name}' refused: it is outside the WSDL's "
+                "directory (forbid_external)"
+            )
+        with open(path, "rb") as f:
+            return f.read()
+
+    def _contains(self, path: str) -> bool:
+        if self._root is None:
+            return False
+        root = os.path.normcase(self._root)
+        try:
+            return os.path.commonpath([root, os.path.normcase(path)]) == root
+        except ValueError:  # different drives on Windows
+            return False
+
+
+def _load_raw(location: str, *, transport: Transport | None = None
+              ) -> bytes | None:
+    """The document's bytes, or None. Pass the transport to hold the read
+    to its confinement."""
     try:
+        if transport is not None:
+            return transport.load(location)
         if os.path.exists(location):
             with open(location, "rb") as f:
                 return f.read()
-        if allow_remote and location.startswith(("http://", "https://")):
-            from zeep.transports import Transport
-
+        if location.startswith(("http://", "https://")):
             return Transport().load(location)
     except Exception as exc:  # pragma: no cover - network/IO edge
         logger.debug("could not fetch %s for metadata: %s", location, exc)
@@ -326,7 +382,7 @@ def _scan_schema_root(root: etree._Element, meta: XsdMeta) -> None:
 
 
 def _collect_xsd_meta(client: Client, source: str,
-                      *, forbid_external: bool = False,
+                      *, transport: Transport | None = None,
                       huge_tree: bool = False) -> XsdMeta:
     meta = XsdMeta(facets={}, type_docs={}, child_docs={})
     locations: list[str] = []
@@ -343,9 +399,9 @@ def _collect_xsd_meta(client: Client, source: str,
         locations.append(source)
     parser = _safe_xml_parser(huge_tree)
     for loc in locations:
-        # the source itself was chosen by the caller; imported locations
-        # are attacker-controllable and honor forbid_external
-        raw = _load_raw(loc, allow_remote=(loc == source or not forbid_external))
+        # imported locations are attacker-controllable: under
+        # forbid_external they go through the confined transport again
+        raw = _load_raw(loc, transport=transport)
         if not raw:
             continue
         try:
@@ -559,9 +615,9 @@ def parse_wsdl(
 
     Supports document/literal and rpc/literal SOAP bindings; operations
     that cannot be represented are skipped (or raise in strict mode).
-    forbid_external=True refuses to fetch remote wsdl:/xsd: imports —
-    recommended for untrusted sources (bundle-internal and local relative
-    imports still work). huge_tree=True lifts libxml2 depth/size limits
+    forbid_external=True refuses remote wsdl:/xsd: imports and local ones
+    outside the document's directory (or bundle) — recommended for
+    untrusted sources; relative imports within it still work. huge_tree=True lifts libxml2 depth/size limits
     for very large WSDLs; leave off for untrusted input.
     """
     given = sum(x is not None for x in (source, content, files))
@@ -651,8 +707,9 @@ def _parse_wsdl_location(
         forbid_dtd=True, forbid_entities=True,
         forbid_external=forbid_external,
     )
+    transport = _ConfinedTransport(str(source)) if forbid_external else None
     try:
-        client = Client(source, settings=settings)
+        client = Client(source, transport=transport, settings=settings)
     except (FileNotFoundError, ConversionError):
         raise
     except Exception as exc:  # malformed/unfetchable WSDL -> clean error
@@ -664,7 +721,7 @@ def _parse_wsdl_location(
         ) from exc
 
     svc_doc, op_docs = _extract_wsdl_docs(source, huge_tree=huge_tree)
-    xsd_meta = _collect_xsd_meta(client, source, forbid_external=forbid_external,
+    xsd_meta = _collect_xsd_meta(client, source, transport=transport,
                                  huge_tree=huge_tree)
 
     operations: list[ParsedOperation] = []

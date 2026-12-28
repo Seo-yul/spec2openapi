@@ -36,19 +36,24 @@ Areas of particular interest:
 ## Hardening notes (converting untrusted documents)
 
 All XML parsing disables DTD loading, entity resolution, and parser-level
-network access. Two behaviors remain configurable:
+network access. These behaviors depend on options or input:
 
 - **Remote imports**: by design, `wsdl:import`/`xsd:import` locations
   referenced by the document are fetched (WSDLs commonly split schemas
   across files). A hostile document can point these at internal hosts
   (SSRF). When converting documents from untrusted sources, pass
   `--forbid-external` (CLI) or `forbid_external=True` (API) — remote
-  import fetching is refused while local relative imports keep working.
+  import fetching is refused while relative imports inside the document's
+  own directory keep working.
+- **Local imports**: without `forbid_external`, an import may name any
+  file the process can read, and its schema content ends up in the
+  generated spec. With it, absolute paths, `..`, `file:` URLs and symlinks
+  that lead outside the document's directory (or bundle) are refused.
 - **Parser limits**: libxml2 depth/size limits are enforced by default;
   `--huge-tree` lifts them and should only be used for large *trusted*
   WSDLs.
 - **Bundle input** (`files=`, zip archives, zip `content=` bytes): member
   names containing absolute paths or `..` segments are rejected
   (zip-slip guard), the total uncompressed size is capped (256 MB, loud
-  failure), and relative imports resolve only inside the bundle —
-  references leaving it remain governed by `forbid_external`.
+  failure), and relative imports resolve inside the bundle — references
+  leaving it are refused only with `forbid_external`.

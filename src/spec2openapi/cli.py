@@ -436,8 +436,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--strict", action="store_true",
                    help="fail instead of skipping unsupported operations")
     c.add_argument("--forbid-external", action="store_true",
-                   help="refuse to fetch remote wsdl:/xsd: imports "
-                        "(recommended for WSDLs from untrusted sources)")
+                   help="refuse remote imports and local ones outside the "
+                        "WSDL's directory (recommended for WSDLs from untrusted sources)")
     c.add_argument("--huge-tree", action="store_true",
                    help="lift libxml2 depth/size limits for very large WSDLs")
     c.set_defaults(fn=cmd_convert)
@@ -445,7 +445,8 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("inspect", help="list operations found in a WSDL")
     i.add_argument("wsdl", help="WSDL path or URL")
     i.add_argument("--forbid-external", action="store_true",
-                   help="refuse to fetch remote wsdl:/xsd: imports")
+                   help="refuse remote imports and local ones outside the "
+                        "WSDL's directory")
     i.add_argument("--huge-tree", action="store_true",
                    help="lift libxml2 depth/size limits for very large WSDLs")
     i.set_defaults(fn=cmd_inspect)
